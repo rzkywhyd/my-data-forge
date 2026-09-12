@@ -3,25 +3,36 @@ import { arrayMove } from "@dnd-kit/sortable";
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 
 export type ColumnItem = {
+  field_id: number;
   field: string;
   label: string;
   visible: boolean;
 };
 
+export type UserColumnSetting = {
+  field_id: number;
+  display_order: number;
+  is_visible: boolean;
+};
+
 type UseColumnVisibilityPanelProps = {
   columns: ColumnItem[];
+  defaultColumns: ColumnItem[];
   onChange?: (columns: ColumnItem[]) => void;
-  onSave?: (columns: ColumnItem[]) => void;
+  onSave?: (settings: UserColumnSetting[]) => void;
   onCancel?: () => void;
 };
 
 export function useColumnVisibilityPanel({
   columns: initialColumns,
+  defaultColumns,
   onChange,
   onSave,
   onCancel,
 }: UseColumnVisibilityPanelProps) {
-  const [columns, setColumns] = useState<ColumnItem[]>(initialColumns);
+  const [columns, setColumns] = useState<ColumnItem[]>(() =>
+    initialColumns.map((column) => ({ ...column })),
+  );
 
   const [search, setSearch] = useState("");
 
@@ -84,7 +95,9 @@ export function useColumnVisibilityPanel({
   // ===================================================
 
   const handleDragStart = (event: DragStartEvent) => {
-    const column = columns.find((item) => item.field === event.active.id);
+    const column = columns.find(
+      (item) => item.field === String(event.active.id),
+    );
 
     setActiveColumn(column ?? null);
   };
@@ -98,17 +111,17 @@ export function useColumnVisibilityPanel({
 
     const { active, over } = event;
 
-    if (!over) {
+    if (!over || active.id === over.id) {
       return;
     }
 
-    if (active.id === over.id) {
-      return;
-    }
+    const oldIndex = columns.findIndex(
+      (column) => column.field === String(active.id),
+    );
 
-    const oldIndex = columns.findIndex((column) => column.field === active.id);
-
-    const newIndex = columns.findIndex((column) => column.field === over.id);
+    const newIndex = columns.findIndex(
+      (column) => column.field === String(over.id),
+    );
 
     if (oldIndex === -1 || newIndex === -1) {
       return;
@@ -132,12 +145,12 @@ export function useColumnVisibilityPanel({
   // ===================================================
 
   const handleSelectAll = () => {
-    updateColumns(
-      columns.map((column) => ({
-        ...column,
-        visible: true,
-      })),
-    );
+    const nextColumns = columns.map((column) => ({
+      ...column,
+      visible: true,
+    }));
+
+    updateColumns(nextColumns);
   };
 
   // ===================================================
@@ -145,13 +158,24 @@ export function useColumnVisibilityPanel({
   // ===================================================
 
   const handleReset = () => {
-    updateColumns(
-      initialColumns.map((column) => ({
-        ...column,
-      })),
-    );
+    const nextColumns = defaultColumns.map((column) => ({
+      ...column,
+    }));
 
+    updateColumns(nextColumns);
     setSearch("");
+  };
+
+  // ===================================================
+  // OPEN CONFIRMATION
+  // ===================================================
+
+  const requestSelectAll = () => {
+    setConfirmAction("selectAll");
+  };
+
+  const requestReset = () => {
+    setConfirmAction("reset");
   };
 
   // ===================================================
@@ -167,11 +191,24 @@ export function useColumnVisibilityPanel({
       handleReset();
     }
 
+    // IMPORTANT:
+    // hanya menutup confirmation.
+    // PANEL TIDAK ditutup.
     setConfirmAction(null);
   };
 
   // ===================================================
-  // CANCEL
+  // CANCEL CONFIRMATION
+  // ===================================================
+
+  const handleCancelConfirm = () => {
+    // Hanya tutup popup confirmation.
+    // Panel tetap terbuka.
+    setConfirmAction(null);
+  };
+
+  // ===================================================
+  // CANCEL PANEL
   // ===================================================
 
   const handleCancel = () => {
@@ -184,6 +221,7 @@ export function useColumnVisibilityPanel({
     setSearch("");
     setConfirmAction(null);
 
+    // Ini memang untuk menutup panel utama.
     onCancel?.();
   };
 
@@ -192,7 +230,15 @@ export function useColumnVisibilityPanel({
   // ===================================================
 
   const handleSave = () => {
-    onSave?.(columns);
+    const settings: UserColumnSetting[] = columns.map((column, index) => ({
+      field_id: column.field_id,
+      display_order: index,
+      is_visible: column.visible,
+    }));
+
+    console.log("SETTINGS TO SAVE:", settings);
+
+    onSave?.(settings);
   };
 
   // ===================================================
@@ -227,7 +273,12 @@ export function useColumnVisibilityPanel({
 
     handleSelectAll,
     handleReset,
+
+    requestSelectAll,
+    requestReset,
+
     handleConfirmAction,
+    handleCancelConfirm,
 
     handleCancel,
     handleSave,

@@ -6,7 +6,7 @@ export type FilterValue = string | number | boolean | null;
  * =========================
  */
 export type ColumnConfig = {
-  field_id: number;
+  field_id: number | null;
 
   // ⚠️ PROBLEM: kamu pakai "key" tapi backend pakai "field_name"
   // 👉 RECOMMEND: ganti ke field_name biar konsisten
@@ -22,6 +22,7 @@ export type ColumnConfig = {
 
   freeze_enabled: boolean;
   freeze_type: "left" | "right" | null;
+  computed_code?: string | null;
 };
 
 /**
@@ -30,11 +31,7 @@ export type ColumnConfig = {
  * =========================
  */
 export type FilterOperator =
-  | "equals"
-  | "not equals"
-  | "contains"
-  | "greater than"
-  | "less than";
+  "equals" | "not equals" | "contains" | "greater than" | "less than";
 
 export type FilterRule = {
   // ⚠️ ISSUE:
@@ -46,6 +43,24 @@ export type FilterRule = {
 
   operator: FilterOperator;
   value: FilterValue;
+};
+
+export type RelationJoinType = "LEFT" | "INNER" | "RIGHT" | "FULL OUTER";
+
+export type RelationCondition = {
+  id: string;
+  sourceField: string;
+  targetField: string;
+  operator: "=";
+};
+
+export type RelationConfig = {
+  id: string;
+  name: string;
+  relatedEntity: string;
+  joinType: RelationJoinType;
+  enabled: boolean;
+  conditions: RelationCondition[];
 };
 
 /**
@@ -71,6 +86,8 @@ export type TableSetting = {
 
   columns: ColumnConfig[];
 
+  relations: RelationConfig[];
+
   actions: string[];
 };
 
@@ -93,7 +110,7 @@ export type EntityField = {
  * =========================
  */
 export type TableColumn = {
-  field_id: number;
+  field_id: number | null;
   label: string;
   is_visible: number;
   display_order: number;
@@ -103,6 +120,7 @@ export type TableColumn = {
 
   freeze_enabled: boolean;
   freeze_type: "left" | "right" | null;
+  computed_code?: string | null;
 };
 
 /**
@@ -118,7 +136,7 @@ export type SaveTableSettingPayload = {
   page_size: number;
 
   columns: {
-    field_id: number;
+    field_id: number | null;
 
     // ⚠️ ISSUE:
     // backend pakai field_name, tapi di sini belum ada
@@ -131,6 +149,7 @@ export type SaveTableSettingPayload = {
 
     freeze_enabled: boolean;
     freeze_type: "left" | "right" | null;
+    computed_code?: string | null;
   }[];
 
   filters: {

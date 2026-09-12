@@ -1,5 +1,7 @@
 import React from "react";
+
 import type { MenuTree } from "./NavBar";
+
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 
 type Props = {
@@ -21,11 +23,12 @@ export default function NavMenu({
   isParentActive,
 }: Props) {
   const [openChild, setOpenChild] = React.useState<number | null>(null);
+
   return (
-    <div className="hidden sm:flex sm:ml-6 space-x-2">
+    <div className="hidden space-x-2 sm:ml-6 sm:flex">
       {tree.map((item) =>
         item.children.length > 0 ? (
-          // DROPDOWN LEVEL 1 (TETAP SAMA)
+          // DROPDOWN LEVEL 1
           <div
             key={item.menu_id}
             ref={(el) => {
@@ -37,10 +40,10 @@ export default function NavMenu({
               onClick={() =>
                 setOpenMenu(openMenu === item.menu_id ? null : item.menu_id)
               }
-              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition cursor-pointer ${
+              className={`flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition ${
                 isParentActive(item)
-                  ? "bg-indigo-900 text-white shadow-md"
-                  : "text-gray-300 hover:bg-white/10 hover:text-white"
+                  ? "bg-primary-foreground/20 text-primary-foreground shadow-md"
+                  : "text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground"
               }`}
             >
               {item.menu_name}
@@ -61,47 +64,55 @@ export default function NavMenu({
             {openMenu === item.menu_id && (
               <div
                 className="
-                            absolute left-0 mt-3 w-60 z-9999
-                            rounded-xl bg-white/90 backdrop-blur-xl
-                            shadow-2xl ring-1 ring-black/5
-                            overflow-hidden
-                            animate-in fade-in slide-in-from-top-2 duration-200                                    
-                            before:content-['']
-                            before:absolute
-                            before:-top-2
-                            before:left-6
+                  absolute left-0 z-[9999] mt-3 w-60
+                  overflow-hidden rounded-xl
+                  bg-background/95
+                  shadow-2xl
+                  ring-1 ring-border
+                  backdrop-blur-xl
+                  animate-in fade-in
+                  slide-in-from-top-2
+                  duration-200
 
-                            before:block
-                            before:w-0
-                            before:h-0
-
-                            before:border-l-4
-                            before:border-r-4
-                            before:border-b-4
-                            before:border-l-transparent
-                            before:border-r-transparent
-                            before:border-b-white/90
-                            "
+                  before:absolute
+                  before:-top-2
+                  before:left-6
+                  before:block
+                  before:h-0
+                  before:w-0
+                  before:border-l-4
+                  before:border-r-4
+                  before:border-b-4
+                  before:border-l-transparent
+                  before:border-r-transparent
+                  before:border-b-background/95
+                  before:content-['']
+                "
               >
                 {/* ITEMS LEVEL 2 */}
-                <div className="p-1 space-y-1">
+                <div className="space-y-1 p-1">
                   {item.children.map((child) =>
                     child.children.length > 0 ? (
                       // LEVEL 2 WITH CHILDREN
-                      <div className="" key={item.menu_id}>
+                      <div key={child.menu_id}>
                         {/* HEADER TOGGLE */}
                         <button
                           onClick={(e) => {
                             e.preventDefault();
+
                             setOpenChild(
                               openChild === child.menu_id
                                 ? null
                                 : child.menu_id,
                             );
                           }}
-                          className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition"
+                          className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm transition ${
+                            isParentActive(child)
+                              ? "bg-accent text-accent-foreground"
+                              : "text-foreground hover:bg-accent hover:text-accent-foreground"
+                          }`}
                         >
-                          <span key={item.menu_id}>{child.menu_name}</span>
+                          <span>{child.menu_name}</span>
 
                           <ChevronRightIcon
                             className={`h-4 w-4 transition-transform duration-200 ${
@@ -114,19 +125,19 @@ export default function NavMenu({
                         <div
                           className={`overflow-hidden transition-all duration-300 ${
                             openChild === child.menu_id
-                              ? "max-h-96 opacity-100 mt-1"
+                              ? "mt-1 max-h-96 opacity-100"
                               : "max-h-0 opacity-0"
                           }`}
                         >
-                          <div className="ml-3 border-l border-gray-200 pl-3 space-y-1">
+                          <div className="ml-3 space-y-1 border-l border-border pl-3">
                             {child.children.map((sub) => (
                               <a
                                 key={sub.menu_id}
                                 href={sub.href}
                                 className={`block rounded-md px-3 py-2 text-sm transition ${
                                   isActive(sub.href)
-                                    ? "bg-indigo-600 text-white"
-                                    : "text-gray-600  hover:bg-indigo-900 hover:text-white"
+                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                                 }`}
                               >
                                 {sub.menu_name}
@@ -140,16 +151,17 @@ export default function NavMenu({
                       <a
                         key={child.menu_id}
                         href={child.href}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm cursor-pointer transition ${
+                        className={`group flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm transition ${
                           isActive(child.href)
-                            ? "bg-indigo-900 text-white shadow-md"
-                            : "text-gray-700 hover:bg-indigo-900 hover:text-white"
+                            ? "bg-primary text-primary-foreground shadow-md"
+                            : "text-foreground hover:bg-accent hover:text-accent-foreground"
                         }`}
                       >
-                        <span className="group-hover:translate-x-1 transition">
+                        <span className="transition group-hover:translate-x-1">
                           {child.menu_name}
                         </span>
-                        <span className="opacity-0 group-hover:opacity-100 transition text-xs">
+
+                        <span className="text-xs opacity-0 transition group-hover:translate-x-1 group-hover:opacity-100">
                           →
                         </span>
                       </a>
@@ -160,10 +172,15 @@ export default function NavMenu({
             )}
           </div>
         ) : (
+          // SINGLE MENU
           <a
             key={item.menu_id}
             href={item.href}
-            className="rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            className={`cursor-pointer rounded-md px-3 py-2 text-sm font-medium transition ${
+              isActive(item.href)
+                ? "bg-primary-foreground/20 text-primary-foreground shadow-md"
+                : "text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground"
+            }`}
           >
             {item.menu_name}
           </a>

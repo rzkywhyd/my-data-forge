@@ -1,12 +1,13 @@
 import api from "@/lib/api";
 
+import type { UserColumnSetting } from "../hooks/useColumnVisibilityPanel";
+
 export type ColumnConfig = {
+  field_id: number;
   field_name: string;
   display_name: string;
-
   default_visible: boolean;
   default_order: number;
-
   is_visible?: boolean;
   display_order?: number;
 };
@@ -16,33 +17,19 @@ export type VisibilityPerUserResponse = {
 };
 
 export const visibilityPerUserService = {
-  getColumns: async (
-    entityId: number,
-    userId: number,
-  ): Promise<VisibilityPerUserResponse> => {
+  getColumns: async (entityId: number): Promise<VisibilityPerUserResponse> => {
     const res = await api.get(
-      `/personal/${entityId}/column_visibility_by_user`,
-      {
-        params: {
-          userId,
-        },
-      },
+      `/dynamic-table/${entityId}/column_visibility_by_user`,
     );
 
     return res.data;
   },
 
-  saveColumns: async (
-    entityId: number,
-    userId: number,
-    columns: ColumnConfig[],
-  ) => {
+  saveColumns: async (entityId: number, settings: UserColumnSetting[]) => {
     const res = await api.post(
-      `personal/${entityId}/save_column_visibility_by_user`,
+      `/dynamic-table/${entityId}/save_column_visibility_by_user`,
       {
-        entityId,
-        userId,
-        columns,
+        columns: settings,
       },
     );
 

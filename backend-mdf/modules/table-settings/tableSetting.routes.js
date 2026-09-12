@@ -2,7 +2,11 @@ const express = require("express");
 const router = express.Router();
 
 const db = require("../../config/db");
+
+const computedColumn = require("../../computed/computedColumn");
 const auth = require("../../middleware/auth");
+const relationsRoutes = require("./relations/relations.routes");
+router.use("/relations", relationsRoutes);
 
 // =========================================================
 // HELPERS
@@ -60,7 +64,8 @@ router.get("/:id/columns", auth, async (req, res) => {
           sort_enabled,
           sort_type,
           freeze_enabled,
-          freeze_type
+          freeze_type,
+          computed_code
         FROM mdf_entity_table_columns
         WHERE entity_id = $1
         ORDER BY display_order ASC
@@ -194,9 +199,9 @@ router.post("/save", auth, async (req, res) => {
       );
 
       for (const column of columns) {
-        if (!column?.field_id) {
-          continue;
-        }
+        // if (!column?.field_id) {
+        //   continue;
+        // }
 
         await client.query(
           `
@@ -209,7 +214,8 @@ router.post("/save", auth, async (req, res) => {
               sort_enabled,
               sort_type,
               freeze_enabled,
-              freeze_type
+              freeze_type,
+              computed_code
             )
             VALUES (
               $1,
@@ -220,20 +226,39 @@ router.post("/save", auth, async (req, res) => {
               $6,
               $7,
               $8,
-              $9
+              $9,
+              $10
             )
           `,
           [
             entity_id,
             column.field_id,
             column.label ?? null,
-            column.visible ? 1 : 0,
+            column.visible ? true : false,
             column.display_order ?? 0,
-            column.sort_enabled ? 1 : 0,
+            column.sort_enabled ? true : false,
             column.sort_type ?? null,
-            column.freeze_enabled ? 1 : 0,
+            column.freeze_enabled ? true : false,
             column.freeze_type ?? null,
+            column.computed_code ?? null,
           ],
+        );
+      }
+
+      // TAMBAHKAN INI
+      for (const column of columns) {
+        if (!column?.field_id) {
+          continue;
+        }
+
+        await client.query(
+          `
+            UPDATE mdf_entity_fields
+            SET is_visible_default = $1
+            WHERE field_id = $2
+              AND entity_id = $3
+          `,
+          [column.visible ? true : false, column.field_id, entity_id],
         );
       }
     }
@@ -702,9 +727,9 @@ router.post("/sync-schema", auth, async (req, res) => {
             $2,
             $3,
             $4,
-            1,
-            1,
-            1,
+            TRUE,
+            TRUE,
+            TRUE,
             $5
           )
         `,
@@ -740,7 +765,247 @@ router.post("/sync-schema", auth, async (req, res) => {
 });
 
 // =========================================================
-// EXPORT
+// GET AVAILABLE COLUMNS
 // =========================================================
+//
+// Mengambil:
+// - semua field dari entity utama
+// - semua field dari entity yang terhubung melalui relation
+//
+// Endpoint:
+// GET /api/table-setting/:id/available-columns
+// =========================================================
+
+router.get("/:id/available-columns", auth, async (req, res) => {
+  try {
+    const entityId = Number(req.params.id);
+
+    if (!Number.isInteger(entityId) || entityId <= 0) {
+      return res.status(400).json({
+        message: "Invalid entity ID",
+      });
+    }
+
+    // =====================================================
+    // 1. CEK ENTITY UTAMA
+    // =====================================================
+
+    const { rows: entityRows } = await db.query(
+      `
+        SELECT
+          entity_id,
+          entity_name,
+          entity_label
+        FROM mdf_entities
+        WHERE entity_id = $1
+        LIMIT 1
+      `,
+      [entityId],
+    );
+
+    if (entityRows.length === 0) {
+      return res.status(404).json({
+        message: "Entity not found",
+      });
+    }
+
+    const primaryEntity = entityRows[0];
+
+    // =====================================================
+    // 2. AMBIL FIELD ENTITY UTAMA
+    // =====================================================
+
+    const { rows: primaryFields } = await db.query(
+      `
+        SELECT
+          field_id,
+          field_name,
+          field_label,
+          data_type,
+          is_visible_default,
+          is_sortable,
+          is_filterable,
+          display_order
+        FROM mdf_entity_fields
+        WHERE entity_id = $1
+        ORDER BY display_order ASC, field_id ASC
+      `,
+      [entityId],
+    );
+
+    // =====================================================
+    // 3. AMBIL RELATION YANG MASIH AKTIF
+    //
+    // relation_group_id = satu logical relation.
+    //
+    // Contoh:
+    //
+    // personals.department -> departments.name
+    // personals.city        -> departments.location
+    //
+    // keduanya mempunyai relation_group_id yang sama,
+    // sehingga hanya menghasilkan 1 entity Departments.
+    // =====================================================
+
+    const { rows: relatedEntities } = await db.query(
+      `
+        SELECT
+          r.relation_group_id,
+          r.to_entity_id AS entity_id,
+          te.entity_name,
+          te.entity_label
+        FROM mdf_entity_field_relations r
+        INNER JOIN mdf_entities te
+          ON r.to_entity_id = te.entity_id
+        WHERE r.from_entity_id = $1
+        GROUP BY
+          r.relation_group_id,
+          r.to_entity_id,
+          te.entity_name,
+          te.entity_label
+        ORDER BY
+          r.relation_group_id,
+          r.to_entity_id
+      `,
+      [entityId],
+    );
+
+    // =====================================================
+    // 4. BUAT SET ENTITY RELATION YANG AKTIF
+    //
+    // Ini penting untuk mencegah field lama dari relation
+    // yang sudah dihapus ikut dikembalikan.
+    // =====================================================
+
+    const activeRelatedEntityIds = new Set(
+      relatedEntities.map((relation) => Number(relation.entity_id)),
+    );
+
+    // =====================================================
+    // 5. AMBIL FIELD ENTITY HASIL RELATION
+    // =====================================================
+
+    let relatedFields = [];
+
+    if (activeRelatedEntityIds.size > 0) {
+      const relatedEntityIds = Array.from(activeRelatedEntityIds);
+
+      const { rows } = await db.query(
+        `
+          SELECT
+            f.field_id,
+            f.entity_id,
+            f.field_name,
+            f.field_label,
+            f.data_type,
+            f.is_visible_default,
+            f.is_sortable,
+            f.is_filterable,
+            f.display_order,
+            e.entity_name,
+            e.entity_label
+          FROM mdf_entity_fields f
+          INNER JOIN mdf_entities e
+            ON f.entity_id = e.entity_id
+          WHERE f.entity_id = ANY($1::bigint[])
+          ORDER BY
+            f.entity_id,
+            f.display_order ASC,
+            f.field_id ASC
+        `,
+        [relatedEntityIds],
+      );
+
+      relatedFields = rows.filter((field) =>
+        activeRelatedEntityIds.has(Number(field.entity_id)),
+      );
+    }
+
+    // =====================================================
+    // 6. FORMAT RESPONSE
+    // =====================================================
+
+    const entities = [
+      // ===================================================
+      // PRIMARY ENTITY
+      // ===================================================
+
+      {
+        entity_id: Number(primaryEntity.entity_id),
+        entity_name: primaryEntity.entity_name,
+        entity_label: primaryEntity.entity_label,
+        is_primary: true,
+
+        fields: primaryFields.map((field) => ({
+          field_id: Number(field.field_id),
+          entity_id: Number(primaryEntity.entity_id),
+          field_name: field.field_name,
+          field_label: field.field_label,
+          data_type: field.data_type,
+          is_visible_default: field.is_visible_default,
+          is_sortable: field.is_sortable,
+          is_filterable: field.is_filterable,
+          display_order: field.display_order,
+        })),
+      },
+
+      // ===================================================
+      // RELATED ENTITIES
+      // ===================================================
+
+      ...relatedEntities.map((entity) => ({
+        entity_id: Number(entity.entity_id),
+        entity_name: entity.entity_name,
+        entity_label: entity.entity_label,
+        is_primary: false,
+        relation_group_id: Number(entity.relation_group_id),
+
+        fields: relatedFields
+          .filter(
+            (field) => Number(field.entity_id) === Number(entity.entity_id),
+          )
+          .map((field) => ({
+            field_id: Number(field.field_id),
+            entity_id: Number(field.entity_id),
+            field_name: field.field_name,
+            field_label: field.field_label,
+            data_type: field.data_type,
+            is_visible_default: field.is_visible_default,
+            is_sortable: field.is_sortable,
+            is_filterable: field.is_filterable,
+            display_order: field.display_order,
+          })),
+      })),
+    ];
+
+    // =====================================================
+    // 7. RESPONSE
+    // =====================================================
+
+    return res.status(200).json({
+      message: "Available columns retrieved successfully",
+      data: entities,
+    });
+  } catch (error) {
+    console.error("GET AVAILABLE COLUMNS ERROR:", error);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
+  }
+});
+
+router.get("/computed-columns", auth, async (req, res) => {
+  const data = computedColumn.map((column) => ({
+    label: column.label,
+    value: column.label,
+    code: column.code,
+  }));
+
+  return res.status(200).json({
+    message: "Computed columns retrieved successfully",
+    data,
+  });
+});
 
 module.exports = router;

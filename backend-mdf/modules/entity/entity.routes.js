@@ -14,7 +14,7 @@ router.get("/", auth, async (req, res) => {
     const result = await db.query(`
       SELECT *
       FROM mdf_entities
-      ORDER BY id
+      ORDER BY entity_id
     `);
 
     return res.status(200).json({
@@ -52,6 +52,7 @@ router.get("/:id/fields", auth, async (req, res) => {
       `,
       [id],
     );
+    // console.log("FIELDS RESULT:", result.rows);
 
     return res.status(200).json({
       message: "Success",

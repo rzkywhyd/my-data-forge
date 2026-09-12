@@ -1,10 +1,9 @@
 import * as react from "@headlessui/react";
-import {
-  Bars3Icon,
-  // Cog6ToothIcon,
-  XMarkIcon,
-} from "@heroicons/react/24/outline";
+
+import { Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
+
 import { useEffect, useRef, useState } from "react";
+
 import NavMenu from "./NavMenu";
 
 type NavMenu = {
@@ -24,12 +23,14 @@ export type MenuTree = {
 
 type NavBarProps = {
   navigation: NavMenu[];
-  sysNavigation?: NavMenu[]; // opsional, untuk menu system
+  sysNavigation?: NavMenu[];
 };
 
 export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
   const [openMenu, setOpenMenu] = useState<number | null>(null);
+
   const pathname = window.location.pathname;
+
   const isActive = (href: string) => pathname === href;
 
   const isChildActive = (item: MenuTree) =>
@@ -38,13 +39,15 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
   const isParentActive = (item: MenuTree) =>
     isActive(item.href) || isChildActive(item);
 
-  // FIX: multi ref dropdown (important)
+  // Multi ref dropdown
   const menuRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   const getUserFromStorage = () => {
     const user = localStorage.getItem("user");
+
     return user ? JSON.parse(user) : null;
   };
+
   const getInitials = (name: string) => {
     return name
       .split(" ")
@@ -55,7 +58,7 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
 
   const user = getUserFromStorage();
 
-  // close when click outside
+  // Close when click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const clickedInside = Object.values(menuRefs.current).some((ref) =>
@@ -68,10 +71,11 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
     };
 
     document.addEventListener("mousedown", handleClickOutside);
+
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // build tree
+  // Build tree
   const buildTree = (
     data: NavMenu[],
     parentId: number | null = null,
@@ -85,9 +89,10 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
   };
 
   const tree = buildTree(navigation);
+
   const sysTree = sysNavigation ? buildTree(sysNavigation) : [];
 
-  // mobile render
+  // Mobile render
   const renderMobile = (items: MenuTree[]) => {
     return items.map((item) => {
       if (item.children.length > 0) {
@@ -95,8 +100,9 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
           <react.Disclosure key={item.menu_id} as="div">
             {({ open }) => (
               <>
-                <react.DisclosureButton className="flex w-full justify-between rounded-md px-3 py-2 text-base font-medium text-gray-300 hover:bg-white/10 hover:text-white transition cursor-pointer">
+                <react.DisclosureButton className="flex w-full cursor-pointer justify-between rounded-md px-3 py-2 text-base font-medium text-primary-foreground/80 transition hover:bg-primary-foreground/10 hover:text-primary-foreground">
                   {item.menu_name}
+
                   <span
                     className={`transition-transform duration-200 ${
                       open ? "rotate-180" : ""
@@ -106,7 +112,7 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
                   </span>
                 </react.DisclosureButton>
 
-                <react.DisclosurePanel className="pl-5 space-y-1">
+                <react.DisclosurePanel className="space-y-1 pl-5">
                   {renderMobile(item.children)}
                 </react.DisclosurePanel>
               </>
@@ -120,7 +126,7 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
           key={item.menu_id}
           as="a"
           href={item.href}
-          className="block rounded-md px-3 py-2 text-sm text-gray-300 hover:bg-white/10 hover:text-white cursor-pointer"
+          className="block cursor-pointer rounded-md px-3 py-2 text-sm text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground"
         >
           {item.menu_name}
         </react.DisclosureButton>
@@ -129,14 +135,18 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
   };
 
   return (
-    <react.Disclosure as="nav" className="bg-indigo-950 shadow-md">
+    <react.Disclosure
+      as="nav"
+      className="sticky top-0 z-50 bg-primary shadow-md"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="relative flex h-16 items-center justify-between">
           {/* MOBILE BUTTON */}
           <div className="absolute inset-y-0 left-0 flex items-center sm:hidden">
-            <react.DisclosureButton className="p-2 text-gray-400 hover:text-white cursor-pointer">
+            <react.DisclosureButton className="cursor-pointer p-2 text-primary-foreground/70 hover:text-primary-foreground">
               <Bars3Icon className="h-6 w-6 group-data-open:hidden" />
-              <XMarkIcon className="h-6 w-6 hidden group-data-open:block" />
+
+              <XMarkIcon className="hidden h-6 w-6 group-data-open:block" />
             </react.DisclosureButton>
           </div>
 
@@ -161,12 +171,8 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
 
           {/* RIGHT SIDE */}
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 cursor-pointer p-2 rounded hover:text-white">
-              {/* {sysTree?.length > 0 && (
-                <Cog6ToothIcon className="h-6 w-6 text-gray-200" />
-              )} */}
-              {/* <span className="text-sm text-white">System</span> */}
-
+            {/* SYSTEM MENU */}
+            <div className="flex cursor-pointer items-center gap-2 rounded p-2 hover:bg-primary-foreground/10">
               <NavMenu
                 tree={sysTree}
                 openMenu={openMenu}
@@ -178,48 +184,58 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
               />
             </div>
 
+            {/* USER MENU */}
             <div className="flex items-center gap-2">
               <react.Menu as="div" className="relative">
-                <react.MenuButton className="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded-full transition">
+                <react.MenuButton className="flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 transition hover:bg-primary-foreground/10">
                   {/* AVATAR */}
-                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-indigo-900 text-white font-semibold text-xs">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-foreground/20 text-xs font-semibold text-primary-foreground">
                     {user?.name ? getInitials(user.name) : "U"}
                   </div>
 
                   {/* NAME */}
-                  <span className="text-sm text-gray-200 font-medium hidden sm:block">
+                  <span className="hidden text-sm font-medium text-primary-foreground/90 sm:block">
                     {user?.name ?? "User"}
                   </span>
                 </react.MenuButton>
 
+                {/* DROPDOWN */}
                 <react.MenuItems
                   className="
-                              absolute right-0 mt-3 w-56 origin-top-right
-                              rounded-xl bg-white/90 backdrop-blur-xl
-                              shadow-xl ring-1 ring-black/5
-                              p-2
-                              transition
-                              data-closed:scale-95 data-closed:opacity-0
-                              data-enter:duration-200 data-leave:duration-150
-                            "
+                    absolute right-0 mt-3 w-56 origin-top-right
+                    rounded-xl bg-background/95
+                    p-2 shadow-xl
+                    ring-1 ring-border
+                    backdrop-blur-xl
+                    transition
+                    data-closed:scale-95
+                    data-closed:opacity-0
+                    data-enter:duration-200
+                    data-leave:duration-150
+                  "
                 >
+                  {/* ACCOUNT INFO */}
                   <div className="px-3 py-2">
-                    <p className="text-sm font-semibold text-gray-800">
+                    <p className="text-sm font-semibold text-foreground">
                       My Account
                     </p>
-                    <p className="text-xs text-gray-500">{user?.email}</p>
+
+                    <p className="text-xs text-muted-foreground">
+                      {user?.email}
+                    </p>
                   </div>
 
-                  <div className="my-1 border-t border-gray-200" />
+                  <div className="my-1 border-t border-border" />
 
+                  {/* PROFILE */}
                   <react.MenuItem>
                     {({ active }) => (
                       <a
                         href="#"
-                        className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm cursor-pointer transition ${
+                        className={`flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${
                           active
-                            ? "bg-indigo-900 text-white shadow-md"
-                            : "text-gray-700"
+                            ? "bg-accent text-accent-foreground shadow-md"
+                            : "text-foreground"
                         }`}
                       >
                         Profile
@@ -227,14 +243,15 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
                     )}
                   </react.MenuItem>
 
+                  {/* SETTINGS */}
                   <react.MenuItem>
                     {({ active }) => (
                       <a
                         href="#"
-                        className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm cursor-pointer transition ${
+                        className={`flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${
                           active
-                            ? "bg-indigo-900 text-white shadow-md"
-                            : "text-gray-700"
+                            ? "bg-accent text-accent-foreground shadow-md"
+                            : "text-foreground"
                         }`}
                       >
                         Settings
@@ -242,15 +259,16 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
                     )}
                   </react.MenuItem>
 
-                  <div className="my-1 border-t border-gray-200" />
+                  <div className="my-1 border-t border-border" />
 
+                  {/* LOGOUT */}
                   <react.MenuItem>
                     {({ active }) => (
                       <button
-                        className={`w-full text-left flex items-center gap-2 rounded-lg px-3 py-2 text-sm cursor-pointer transition ${
+                        className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
                           active
-                            ? "bg-red-500 text-white shadow-md"
-                            : "text-red-500"
+                            ? "bg-destructive text-destructive-foreground shadow-md"
+                            : "text-destructive"
                         }`}
                       >
                         Logout
@@ -265,7 +283,7 @@ export default function NavBar({ navigation, sysNavigation }: NavBarProps) {
       </div>
 
       {/* MOBILE MENU */}
-      <react.DisclosurePanel className="sm:hidden px-2 pb-3 space-y-1">
+      <react.DisclosurePanel className="space-y-1 px-2 pb-3 sm:hidden">
         {renderMobile(tree)}
       </react.DisclosurePanel>
     </react.Disclosure>

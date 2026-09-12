@@ -1,13 +1,4 @@
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -31,7 +22,7 @@ import {
 
 import { CSS } from "@dnd-kit/utilities";
 
-import { Search, GripVertical, Settings2 } from "lucide-react";
+import { Search, GripVertical, Settings2, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +31,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   useColumnVisibilityPanel,
   type ColumnItem,
+  type UserColumnSetting,
 } from "../hooks/useColumnVisibilityPanel";
 
 // =====================================================
@@ -48,9 +40,11 @@ import {
 
 type Props = {
   columns: ColumnItem[];
+  defaultColumns: ColumnItem[];
   onChange?: (columns: ColumnItem[]) => void;
-  onSave?: (columns: ColumnItem[]) => void;
+  onSave?: (settings: UserColumnSetting[]) => void;
   onCancel?: () => void;
+  saving?: boolean;
 };
 
 // =====================================================
@@ -115,9 +109,9 @@ function SortableColumnRow({
           w-5
           shrink-0
           touch-none
+          cursor-grab
           items-center
           justify-center
-          cursor-grab
           active:cursor-grabbing
           ${
             column.visible
@@ -141,7 +135,11 @@ function SortableColumnRow({
 
       <span
         className={`
-          min-w-0 flex-1 text-xs break-words whitespace-normal
+          min-w-0
+          flex-1
+          break-words
+          whitespace-normal
+          text-xs
           ${column.visible ? "text-slate-700" : "text-slate-400"}
         `}
       >
@@ -156,17 +154,14 @@ function SortableColumnRow({
             type="button"
             variant="ghost"
             size="icon"
-            className={`
+            className="
               h-7
               w-7
               shrink-0
+              opacity-0
               transition-opacity
-              ${
-                column.visible
-                  ? "opacity-0 group-hover:opacity-100"
-                  : "opacity-0 group-hover:opacity-100"
-              }
-            `}
+              group-hover:opacity-100
+            "
           >
             <Settings2 className="h-3.5 w-3.5" />
           </Button>
@@ -201,8 +196,6 @@ function DragColumnOverlay({ column }: { column: ColumnItem }) {
         shadow-xl
       "
     >
-      {/* DRAG HANDLE */}
-
       <div
         className="
           flex
@@ -217,11 +210,7 @@ function DragColumnOverlay({ column }: { column: ColumnItem }) {
         <GripVertical className="h-4 w-4" />
       </div>
 
-      {/* CHECKBOX */}
-
       <Checkbox checked={column.visible} disabled />
-
-      {/* COLUMN NAME */}
 
       <span
         className={`
@@ -234,8 +223,6 @@ function DragColumnOverlay({ column }: { column: ColumnItem }) {
       >
         {column.label}
       </span>
-
-      {/* SETTINGS */}
 
       <Button
         type="button"
@@ -256,32 +243,41 @@ function DragColumnOverlay({ column }: { column: ColumnItem }) {
 
 export default function ColumnVisibilityPanel({
   columns: initialColumns,
+  defaultColumns,
   onChange,
   onSave,
   onCancel,
+  saving = false,
 }: Props) {
-  // ===================================================
-  // HOOK
-  // ===================================================
-
   const {
     columns,
     search,
     setSearch,
+
     confirmAction,
-    setConfirmAction,
+
     activeColumn,
     filteredColumns,
+
     visibleCount,
+
     toggleColumn,
+
     handleDragStart,
     handleDragEnd,
     handleDragCancel,
+
+    requestSelectAll,
+    requestReset,
+
     handleConfirmAction,
+    handleCancelConfirm,
+
     handleCancel,
     handleSave,
   } = useColumnVisibilityPanel({
     columns: initialColumns,
+    defaultColumns,
     onChange,
     onSave,
     onCancel,
@@ -304,23 +300,24 @@ export default function ColumnVisibilityPanel({
   // ===================================================
 
   return (
-    <>
-      <TooltipProvider>
+    <TooltipProvider>
+      <div
+        className="
+          relative
+          w-80
+          overflow-hidden
+          rounded-lg
+          border-3
+          border-slate-300
+          bg-white
+          shadow-xl
+        "
+      >
         {/* =================================================
-            COLUMN SETTINGS PANEL
+            NORMAL PANEL
         ================================================= */}
 
-        <div
-          className="
-            w-80
-            overflow-hidden
-            rounded-lg
-            border-3
-            border-slate-300
-            bg-white
-            shadow-xl
-          "
-        >
+        <div className={confirmAction ? "pointer-events-none opacity-40" : ""}>
           {/* =================================================
               HEADER
           ================================================= */}
@@ -394,10 +391,6 @@ export default function ColumnVisibilityPanel({
                 ))}
               </SortableContext>
 
-              {/* =================================================
-                  EMPTY
-              ================================================= */}
-
               {filteredColumns.length === 0 && (
                 <div
                   className="
@@ -410,10 +403,6 @@ export default function ColumnVisibilityPanel({
                   No columns found
                 </div>
               )}
-
-              {/* =================================================
-                  DRAG OVERLAY
-              ================================================= */}
 
               <DragOverlay>
                 {activeColumn ? (
@@ -436,7 +425,7 @@ export default function ColumnVisibilityPanel({
                 variant="ghost"
                 size="sm"
                 className="h-7 text-xs"
-                onClick={() => setConfirmAction("selectAll")}
+                onClick={requestSelectAll}
               >
                 Select All
               </Button>
@@ -446,7 +435,7 @@ export default function ColumnVisibilityPanel({
                 variant="ghost"
                 size="sm"
                 className="h-7 text-xs"
-                onClick={() => setConfirmAction("reset")}
+                onClick={requestReset}
               >
                 Reset
               </Button>
@@ -464,56 +453,97 @@ export default function ColumnVisibilityPanel({
                 Cancel
               </Button>
 
-              <Button type="button" className="flex-1" onClick={handleSave}>
-                Save
+              <Button
+                type="button"
+                className="flex-1"
+                onClick={handleSave}
+                disabled={saving}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save"
+                )}
               </Button>
             </div>
           </div>
         </div>
-      </TooltipProvider>
 
-      {/* =================================================
-          CONFIRMATION DIALOG
-      ================================================= */}
+        {/* =================================================
+            INLINE CONFIRMATION
+        ================================================= */}
 
-      <Dialog
-        open={confirmAction !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setConfirmAction(null);
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle>
-              {confirmAction === "selectAll"
-                ? "Select All Columns?"
-                : "Reset Columns?"}
-            </DialogTitle>
-
-            <DialogDescription>
-              {confirmAction === "selectAll"
-                ? "Are you sure you want to make all columns visible?"
-                : "Are you sure you want to reset the columns to their original settings?"}
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setConfirmAction(null)}
+        {confirmAction !== null && (
+          <div
+            className="
+              absolute
+              inset-0
+              z-50
+              flex
+              items-center
+              justify-center
+              bg-white/95
+              p-4
+            "
+          >
+            <div
+              className="
+                w-full
+                rounded-lg
+                border
+                border-slate-200
+                bg-white
+                p-4
+                shadow-lg
+              "
             >
-              Cancel
-            </Button>
+              {/* TITLE */}
 
-            <Button type="button" onClick={handleConfirmAction}>
-              Confirm
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+              <div className="mb-2">
+                <h4 className="text-sm font-semibold text-slate-800">
+                  {confirmAction === "selectAll"
+                    ? "Select All Columns?"
+                    : "Reset Columns?"}
+                </h4>
+              </div>
+
+              {/* DESCRIPTION */}
+
+              <p className="mb-4 text-xs leading-5 text-slate-500">
+                {confirmAction === "selectAll"
+                  ? "Are you sure you want to make all columns visible?"
+                  : "Are you sure you want to reset the columns to their original settings?"}
+              </p>
+
+              {/* BUTTONS */}
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs"
+                  onClick={handleCancelConfirm}
+                >
+                  Cancel
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-8 text-xs"
+                  onClick={handleConfirmAction}
+                >
+                  Confirm
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </TooltipProvider>
   );
 }

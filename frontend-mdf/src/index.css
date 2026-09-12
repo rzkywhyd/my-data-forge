@@ -6,7 +6,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /* baru setelah itu CSS custom kamu */
-:root {
+/* :root {
   --text: #6b6375;
   --text-h: #08060d;
   --bg: #fff;
@@ -53,6 +53,85 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+} */
+
+:root {
+  --text: #5f6f63;
+  --text-h: #0b1f13;
+
+  --bg: #ffffff;
+  --border: #d8e8dc;
+  --code-bg: #f1f7f2;
+
+  /* Main theme color */
+  --accent: #e8f7ed;
+  --accent-bg: rgba(22, 163, 74, 0.1);
+  --accent-border: rgba(22, 163, 74, 0.45);
+
+  --social-bg: rgba(241, 247, 242, 0.6);
+
+  --shadow:
+    rgba(20, 60, 35, 0.08) 0 10px 15px -3px,
+    rgba(20, 60, 35, 0.04) 0 4px 6px -2px;
+
+  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --heading: system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  /* shadcn */
+  --background: oklch(0.99 0.005 145);
+  --foreground: oklch(0.17 0.025 150);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.17 0.025 150);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.17 0.025 150);
+
+  /* Main Green */
+  --primary: #16a34a;
+  --primary-foreground: #ffffff;
+
+  /* Light green */
+  --secondary: #e8f7ed;
+  --secondary-foreground: #166534;
+
+  /* Neutral green-gray */
+  --muted: #f1f6f2;
+  --muted-foreground: #66776b;
+
+  --accent-foreground: #166534;
+
+  /* Destructive */
+  --destructive: oklch(0.577 0.245 27.325);
+
+  /* Input / Border */
+  --input: #d8e8dc;
+
+  /* Focus / Ring */
+  --ring: #16a34a;
+
+  /* Charts */
+  --chart-1: #86efac;
+  --chart-2: #22c55e;
+  --chart-3: #16a34a;
+  --chart-4: #15803d;
+  --chart-5: #166534;
+
+  --radius: 0.625rem;
+
+  /* Sidebar */
+  --sidebar: #f6fbf7;
+  --sidebar-foreground: #24352a;
+
+  --sidebar-primary: #16a34a;
+  --sidebar-primary-foreground: #ffffff;
+
+  --sidebar-accent: #e8f7ed;
+  --sidebar-accent-foreground: #166534;
+
+  --sidebar-border: #d8e8dc;
+  --sidebar-ring: #16a34a;
 }
 
 @theme inline {

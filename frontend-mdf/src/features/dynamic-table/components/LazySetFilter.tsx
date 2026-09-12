@@ -49,7 +49,7 @@ export default function LazySetFilter(props: Props) {
       // remove self filter
       delete currentFilterModel[field];
 
-      const res = await api.post<string[]>("/personal/distinct", {
+      const res = await api.post<string[]>("/dynamic-table/distinct", {
         entityId: props.context.entityId,
         field,
         currentField: field,

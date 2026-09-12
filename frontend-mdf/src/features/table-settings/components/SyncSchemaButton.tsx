@@ -27,7 +27,7 @@ export function SyncSchemaButton({ entityId }: { entityId?: number }) {
 
   return (
     <Button
-      variant="secondary"
+      variant="default"
       onClick={handleSync}
       disabled={!entityId || loading}
     >

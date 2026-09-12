@@ -1,4 +1,178 @@
+// import { useState, useCallback, useRef } from "react";
+// import type {
+//   ColDef,
+//   IDatasource,
+//   IGetRowsParams,
+//   SortModelItem,
+//   FilterModel,
+// } from "ag-grid-community";
+
+// import { tableService } from "../services/tableService";
+
+// type ColumnConfig = {
+//   field_name: string;
+//   field_key: string;
+//   field_label: string;
+//   display_order: number;
+//   is_visible: number | boolean;
+//   is_filterable: number | boolean;
+//   width?: number;
+//   freeze_enabled?: number;
+//   freeze_type?: "left" | "right" | "";
+//   sort_enabled?: number;
+//   sort_type?: "asc" | "desc" | null;
+// };
+
+// type RowData = Record<string, unknown>;
+
+// export type DefaultSortModel = SortModelItem[];
+
+// export const useDynamicTable = () => {
+//   const [columnDefs, setColumnDefs] = useState<ColDef<RowData>[]>([]);
+//   const clearedFiltersRef = useRef<string[]>([]);
+//   const clearedFiltersQueueRef = useRef<string[]>([]);
+
+//   // =========================
+//   // BUILD COLUMNS
+//   // =========================
+//   const createColumns = useCallback(
+//     (cols: ColumnConfig[], entityId: number): ColDef<RowData>[] => {
+//       return cols
+//         .filter((c) => Boolean(c.is_visible))
+//         .sort((a, b) => a.display_order - b.display_order)
+//         .map((c, index) => ({
+//           field: c.field_key,
+//           headerName: c.field_label,
+
+//           // Checkbox selection
+//           checkboxSelection: index === 0,
+//           headerCheckboxSelection: index === 0,
+
+//           // 🔥 custom filter kamu
+//           filter: c.is_filterable ? "LazySetFilter" : false,
+
+//           filterParams: {
+//             context: { entityId },
+//           },
+
+//           sortable: true,
+
+//           width: c.width ?? undefined,
+
+//           pinned:
+//             c.freeze_enabled === 1
+//               ? (c.freeze_type as "left" | "right")
+//               : undefined,
+
+//           resizable: false,
+//           //   flex: c.width ? undefined : 1
+//         }));
+//     },
+//     [],
+//   );
+
+//   // =========================
+//   // DEFAULT SORT MODEL
+//   // =========================
+//   const buildDefaultSortModel = useCallback(
+//     (cols: ColumnConfig[]): DefaultSortModel => {
+//       return cols
+//         .filter((c) => c.sort_enabled && c.sort_type)
+//         .map((c) => ({
+//           colId: c.field_key,
+//           sort: c.sort_type as "asc" | "desc",
+//         }));
+//     },
+//     [],
+//   );
+
+//   // =========================
+//   // INIT COLUMNS
+//   // =========================
+//   const initColumns = useCallback(
+//     async (entityId: number) => {
+//       const res = await tableService.getData({
+//         entityId,
+//         startRow: 0,
+//         endRow: 1,
+//         sortModel: [],
+//         filterModel: {} as FilterModel,
+//       });
+
+//       console.log("TABLE COLUMNS:", res.columns);
+
+//       const cols: ColumnConfig[] = res.columns;
+
+//       setColumnDefs(createColumns(cols, entityId));
+
+//       return cols;
+//     },
+//     [createColumns],
+//   );
+
+//   const createDataSource = useCallback(
+//     (
+//       entityId: number,
+//       defaultSortModel: DefaultSortModel,
+//       onTotalChange?: (total: number) => void,
+//     ): IDatasource => ({
+//       getRows: async (params: IGetRowsParams) => {
+//         try {
+//           const cleared = [...clearedFiltersQueueRef.current];
+
+//           clearedFiltersQueueRef.current = [];
+
+//           params.api.setGridOption("loading", true);
+
+//           const filterModel: FilterModel = params.filterModel ?? {};
+
+//           const sortModel = params.sortModel?.length
+//             ? params.sortModel
+//             : defaultSortModel;
+
+//           const res = await tableService.getData({
+//             entityId,
+//             startRow: params.startRow,
+//             endRow: params.endRow,
+//             sortModel,
+//             filterModel,
+//             clearedFilters: cleared,
+//           });
+
+//           // console.log("TABLE ROWS:", res.rows);
+
+//           clearedFiltersRef.current = [];
+
+//           params.api.setGridOption("loading", false);
+
+//           // 🔥 Ambil total dari response backend
+//           onTotalChange?.(res.total);
+
+//           params.successCallback(res.rows, res.total);
+//         } catch (err) {
+//           console.error("DATASOURCE ERROR:", err);
+
+//           params.api.setGridOption("loading", false);
+//           params.failCallback();
+//         }
+//       },
+//     }),
+//     [],
+//   );
+
+//   // =========================
+//   // RETURN
+//   // =========================
+//   return {
+//     columnDefs,
+//     initColumns,
+//     createDataSource,
+//     buildDefaultSortModel,
+//   };
+// };
+
 import { useState, useCallback, useRef } from "react";
+
 import type {
   ColDef,
   IDatasource,
@@ -11,6 +185,7 @@ import { tableService } from "../services/tableService";
 
 type ColumnConfig = {
   field_name: string;
+  field_key: string;
   field_label: string;
   display_order: number;
   is_visible: number | boolean;
@@ -26,77 +201,68 @@ type RowData = Record<string, unknown>;
 
 export type DefaultSortModel = SortModelItem[];
 
+type InitialData = {
+  rows: RowData[];
+  total: number;
+};
+
 export const useDynamicTable = () => {
   const [columnDefs, setColumnDefs] = useState<ColDef<RowData>[]>([]);
+
   const clearedFiltersRef = useRef<string[]>([]);
   const clearedFiltersQueueRef = useRef<string[]>([]);
 
-  // =========================
-  // BUILD COLUMNS
-  // =========================
   const createColumns = useCallback(
     (cols: ColumnConfig[], entityId: number): ColDef<RowData>[] => {
       return cols
         .filter((c) => Boolean(c.is_visible))
         .sort((a, b) => a.display_order - b.display_order)
         .map((c, index) => ({
-          field: c.field_name,
+          field: c.field_key,
           headerName: c.field_label,
-
-          // Checkbox selection
           checkboxSelection: index === 0,
           headerCheckboxSelection: index === 0,
-
-          // 🔥 custom filter kamu
           filter: c.is_filterable ? "LazySetFilter" : false,
-
           filterParams: {
-            context: { entityId },
+            context: {
+              entityId,
+            },
           },
-
           sortable: true,
-
           width: c.width ?? undefined,
-
           pinned:
             c.freeze_enabled === 1
               ? (c.freeze_type as "left" | "right")
               : undefined,
-
           resizable: false,
-          //   flex: c.width ? undefined : 1
         }));
     },
     [],
   );
 
-  // =========================
-  // DEFAULT SORT MODEL
-  // =========================
   const buildDefaultSortModel = useCallback(
     (cols: ColumnConfig[]): DefaultSortModel => {
       return cols
-        .filter((c) => c.sort_enabled === 1 && c.sort_type)
+        .filter((c) => Boolean(c.sort_enabled) && Boolean(c.sort_type))
         .map((c) => ({
-          colId: c.field_name,
+          colId: c.field_key,
           sort: c.sort_type as "asc" | "desc",
         }));
     },
     [],
   );
 
-  // =========================
-  // INIT COLUMNS
-  // =========================
   const initColumns = useCallback(
     async (entityId: number) => {
-      const res = await tableService.getPersonal({
+      const res = await tableService.getData({
         entityId,
         startRow: 0,
         endRow: 1,
         sortModel: [],
         filterModel: {} as FilterModel,
       });
+
+      console.log("TABLE COLUMNS:", res.columns);
 
       const cols: ColumnConfig[] = res.columns;
 
@@ -107,98 +273,88 @@ export const useDynamicTable = () => {
     [createColumns],
   );
 
-  // const createDataSource = useCallback(
-  //   (entityId: number, defaultSortModel: DefaultSortModel): IDatasource => ({
-  //     getRows: async (params: IGetRowsParams) => {
-  //       try {
-  //         const cleared = [...clearedFiltersQueueRef.current];
-
-  //         // reset langsung supaya tidak double kirim
-  //         clearedFiltersQueueRef.current = [];
-  //         params.api.setGridOption("loading", true);
-
-  //         const filterModel: FilterModel = params.filterModel ?? {};
-
-  //         const sortModel = params.sortModel?.length
-  //           ? params.sortModel
-  //           : defaultSortModel;
-
-  //         const res = await tableService.getPersonal({
-  //           entityId,
-  //           startRow: params.startRow,
-  //           endRow: params.endRow,
-  //           sortModel,
-  //           filterModel,
-
-  //           // 🔥 INI KUNCI
-  //           clearedFilters: cleared,
-  //         });
-
-  //         // reset setelah request
-  //         clearedFiltersRef.current = [];
-
-  //         params.api.setGridOption("loading", false);
-  //         params.successCallback(res.rows, res.total);
-  //       } catch (err) {
-  //         console.error("DATASOURCE ERROR:", err);
-  //         params.api.setGridOption("loading", false);
-  //         params.failCallback();
-  //       }
-  //     },
-  //   }),
-  //   [],
-  // );
   const createDataSource = useCallback(
     (
       entityId: number,
       defaultSortModel: DefaultSortModel,
       onTotalChange?: (total: number) => void,
-    ): IDatasource => ({
-      getRows: async (params: IGetRowsParams) => {
-        try {
-          const cleared = [...clearedFiltersQueueRef.current];
+      initialData?: InitialData,
+    ): IDatasource => {
+      let initialDataConsumed = false;
 
-          clearedFiltersQueueRef.current = [];
+      return {
+        getRows: async (params: IGetRowsParams) => {
+          try {
+            /*
+             * ==================================================
+             * INITIAL REQUEST
+             * ==================================================
+             *
+             * Request pertama sudah dilakukan oleh loadTable().
+             *
+             * Jangan request API lagi.
+             *
+             * Langsung gunakan rows yang sudah didapat.
+             */
+            if (initialData && !initialDataConsumed) {
+              initialDataConsumed = true;
 
-          params.api.setGridOption("loading", true);
+              onTotalChange?.(initialData.total);
 
-          const filterModel: FilterModel = params.filterModel ?? {};
+              params.api.setGridOption("loading", false);
 
-          const sortModel = params.sortModel?.length
-            ? params.sortModel
-            : defaultSortModel;
+              params.successCallback(initialData.rows, initialData.total);
 
-          const res = await tableService.getPersonal({
-            entityId,
-            startRow: params.startRow,
-            endRow: params.endRow,
-            sortModel,
-            filterModel,
-            clearedFilters: cleared,
-          });
+              return;
+            }
 
-          clearedFiltersRef.current = [];
+            /*
+             * ==================================================
+             * REQUEST BERIKUTNYA
+             * ==================================================
+             */
 
-          params.api.setGridOption("loading", false);
+            const cleared = [...clearedFiltersQueueRef.current];
 
-          // 🔥 Ambil total dari response backend
-          onTotalChange?.(res.total);
+            clearedFiltersQueueRef.current = [];
 
-          params.successCallback(res.rows, res.total);
-        } catch (err) {
-          console.error("DATASOURCE ERROR:", err);
+            params.api.setGridOption("loading", true);
 
-          params.api.setGridOption("loading", false);
-          params.failCallback();
-        }
-      },
-    }),
+            const filterModel: FilterModel = params.filterModel ?? {};
+
+            const sortModel = params.sortModel?.length
+              ? params.sortModel
+              : defaultSortModel;
+
+            const res = await tableService.getData({
+              entityId,
+              startRow: params.startRow,
+              endRow: params.endRow,
+              sortModel,
+              filterModel,
+              clearedFilters: cleared,
+            });
+
+            clearedFiltersRef.current = [];
+
+            params.api.setGridOption("loading", false);
+
+            onTotalChange?.(res.total);
+
+            params.successCallback(res.rows, res.total);
+          } catch (error) {
+            console.error("DATASOURCE ERROR:", error);
+
+            params.api.setGridOption("loading", false);
+
+            params.failCallback();
+          }
+        },
+      };
+    },
     [],
   );
 
-  // =========================
-  // RETURN
-  // =========================
   return {
     columnDefs,
     initColumns,

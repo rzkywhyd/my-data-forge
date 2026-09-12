@@ -188,6 +188,7 @@ router.post("/", auth, async (req, res) => {
       `
         SELECT
           c.*,
+          f.field_id,
           f.field_name,
           f.field_label,
           f.is_sortable,
@@ -550,34 +551,166 @@ router.get("/:entityId/column_visibility_by_user", auth, async (req, res) => {
       });
     }
 
-    const result = await db.query(
+    // =====================================================
+    // 1. CHECK USER SETTING
+    // =====================================================
+    const userSettings = await db.query(
       `
-          SELECT
-            field_name,
-            display_name,
-            default_visible,
-            default_order,
-            is_visible,
-            display_order
-          FROM mdf_user_field_settings
-          WHERE entity_id = $1
-            AND user_id = $2
-          ORDER BY display_order ASC
-        `,
+        SELECT
+          ufs.field_id,
+          ef.field_name,
+          ef.field_label,
+          ef.is_visible_default,
+          ef.display_order AS default_order,
+          ufs.is_visible,
+          ufs.display_order
+        FROM mdf_user_field_settings ufs
+        INNER JOIN mdf_entity_fields ef
+          ON ef.field_id = ufs.field_id
+        WHERE ufs.entity_id = $1
+          AND ufs.user_id = $2
+        ORDER BY ufs.display_order ASC
+      `,
       [entityId, userId],
+    );
+
+    // =====================================================
+    // 2. USER HAS SETTINGS
+    // =====================================================
+    if (userSettings.rows.length > 0) {
+      return res.status(200).json({
+        message: "Success",
+        source: "user",
+        columns: userSettings.rows,
+      });
+    }
+
+    // =====================================================
+    // 3. FALLBACK TO DEFAULT
+    // =====================================================
+    const defaultSettings = await db.query(
+      `
+        SELECT
+          field_id,
+          field_name,
+          field_label,
+          display_order,
+          is_visible_default AS is_visible
+        FROM mdf_entity_fields
+        WHERE entity_id = $1
+        ORDER BY display_order ASC
+      `,
+      [entityId],
     );
 
     return res.status(200).json({
       message: "Success",
-      columns: result.rows,
+      source: "default",
+      columns: defaultSettings.rows,
     });
   } catch (error) {
     console.error("COLUMN VISIBILITY ERROR:", error);
 
     return res.status(500).json({
       message: "Failed load visibility setting",
+      error: error.message,
     });
   }
 });
+
+router.post(
+  "/:entityId/save_column_visibility_by_user",
+  auth,
+  async (req, res) => {
+    try {
+      const userId = req.user.id;
+      const entityId = Number(req.params.entityId);
+      const { columns } = req.body;
+
+      console.log("USER ID:", userId);
+      console.log("ENTITY ID:", entityId);
+      console.log("COLUMNS:", columns);
+
+      if (!userId) {
+        return res.status(401).json({
+          message: "User not found in JWT",
+        });
+      }
+
+      if (!Number.isInteger(entityId) || entityId <= 0) {
+        return res.status(400).json({
+          message: "Invalid Entity ID",
+        });
+      }
+
+      if (!Array.isArray(columns)) {
+        return res.status(400).json({
+          message: "Columns must be an array",
+        });
+      }
+
+      for (const column of columns) {
+        if (
+          !Number.isInteger(column.field_id) ||
+          !Number.isInteger(column.display_order) ||
+          typeof column.is_visible !== "boolean"
+        ) {
+          return res.status(400).json({
+            message: "Invalid column setting format",
+          });
+        }
+      }
+
+      await db.query("BEGIN");
+
+      try {
+        for (const column of columns) {
+          await db.query(
+            `
+              INSERT INTO mdf_user_field_settings
+              (
+                user_id,
+                entity_id,
+                field_id,
+                display_order,
+                is_visible,
+                created_at,
+                updated_at
+              )
+              VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+              ON CONFLICT (user_id, entity_id, field_id)
+              DO UPDATE SET
+                display_order = EXCLUDED.display_order,
+                is_visible = EXCLUDED.is_visible,
+                updated_at = NOW()
+            `,
+            [
+              userId,
+              entityId,
+              column.field_id,
+              column.display_order,
+              column.is_visible,
+            ],
+          );
+        }
+
+        await db.query("COMMIT");
+
+        return res.status(200).json({
+          message: "Column settings saved successfully",
+        });
+      } catch (error) {
+        await db.query("ROLLBACK");
+        throw error;
+      }
+    } catch (error) {
+      console.error("Save column visibility error:", error);
+
+      return res.status(500).json({
+        message: "Failed to save column settings",
+      });
+    }
+  },
+);
 
 module.exports = router;

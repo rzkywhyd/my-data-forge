@@ -37,6 +37,8 @@ app.use("/api/users", require("./modules/users/user.routes"));
 
 app.use("/api/personal", require("./modules/personal/personal.routes"));
 
+app.use("/api/dynamic-table", require("./modules/dynamic-table/data.routes"));
+
 app.use(
   "/api/visibilityPerUser",
   require("./modules/dynamic-table/visibilityPerUser.routes"),
