@@ -3,7 +3,8 @@ import api from "@/lib/api";
 import type { SortModelItem, FilterModel } from "ag-grid-community";
 
 type ColumnConfig = {
-  field_id: number;
+  column_id: number;
+  field_id: number | null;
   field_name: string;
   field_key: string;
   field_label: string;
@@ -18,6 +19,7 @@ type ColumnConfig = {
   freeze_type?: "left" | "right" | "";
   sort_enabled?: number;
   sort_type?: "asc" | "desc" | null;
+  computed_code?: string | null;
 };
 
 type DefaultFilter = {

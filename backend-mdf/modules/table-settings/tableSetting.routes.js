@@ -373,7 +373,7 @@ router.post("/:id/data", auth, async (req, res) => {
 
     const { rows: entityRows } = await db.query(
       `
-        SELECT table_name
+        SELECT source_name
         FROM mdf_entities
         WHERE entity_id = $1
         LIMIT 1
@@ -387,7 +387,7 @@ router.post("/:id/data", auth, async (req, res) => {
       });
     }
 
-    const tableName = safeIdentifier(entityRows[0].table_name);
+    const tableName = safeIdentifier(entityRows[0].source_name);
 
     if (!tableName) {
       return res.status(400).json({
@@ -629,7 +629,7 @@ router.post("/sync-schema", auth, async (req, res) => {
 
     const { rows: entityRows } = await client.query(
       `
-        SELECT table_name
+        SELECT source_name
         FROM mdf_entities
         WHERE entity_id = $1
         LIMIT 1
@@ -643,7 +643,7 @@ router.post("/sync-schema", auth, async (req, res) => {
       });
     }
 
-    const tableName = entityRows[0].table_name;
+    const tableName = entityRows[0].source_name;
 
     // =====================================================
     // GET DATABASE SCHEMA
@@ -996,15 +996,9 @@ router.get("/:id/available-columns", auth, async (req, res) => {
 });
 
 router.get("/computed-columns", auth, async (req, res) => {
-  const data = computedColumn.map((column) => ({
-    label: column.label,
-    value: column.label,
-    code: column.code,
-  }));
-
   return res.status(200).json({
     message: "Computed columns retrieved successfully",
-    data,
+    data: computedColumn,
   });
 });
 

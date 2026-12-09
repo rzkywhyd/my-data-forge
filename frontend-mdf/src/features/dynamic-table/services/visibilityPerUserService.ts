@@ -3,6 +3,7 @@ import api from "@/lib/api";
 import type { UserColumnSetting } from "../hooks/useColumnVisibilityPanel";
 
 export type ColumnConfig = {
+  column_id: number;
   field_id: number;
   field_name: string;
   display_name: string;
@@ -13,7 +14,7 @@ export type ColumnConfig = {
 };
 
 export type VisibilityPerUserResponse = {
-  columns: ColumnConfig[];
+  columns: UserColumnSetting[];
 };
 
 export const visibilityPerUserService = {

@@ -44,6 +44,8 @@ app.use(
   require("./modules/dynamic-table/visibilityPerUser.routes"),
 );
 
+app.use("/api/access", require("./modules/access/access.routes"));
+
 // =====================
 // HEALTH CHECK
 // =====================

@@ -101,7 +101,7 @@ async function getAllowedFields(entityId) {
 async function getEntityTable(entityId) {
   const result = await db.query(
     `
-      SELECT table_name
+      SELECT source_name
       FROM mdf_entities
       WHERE entity_id = $1
       LIMIT 1
@@ -113,7 +113,7 @@ async function getEntityTable(entityId) {
     return null;
   }
 
-  return sanitizeIdentifier(result.rows[0].table_name);
+  return sanitizeIdentifier(result.rows[0].source_name);
 }
 
 // ============================================================

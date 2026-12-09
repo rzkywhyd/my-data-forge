@@ -35,7 +35,7 @@ router.get("/", auth, async (req, res) => {
     // =========================
     const entityResult = await db.query(
       `
-      SELECT table_name
+      SELECT source_name
       FROM mdf_entities
       WHERE entity_id = $1
       LIMIT 1
@@ -49,7 +49,7 @@ router.get("/", auth, async (req, res) => {
       });
     }
 
-    const tableName = entityResult.rows[0].table_name;
+    const tableName = entityResult.rows[0].source_name;
 
     // =========================
     // 2. VALIDATE TABLE NAME

@@ -15,8 +15,8 @@ router.get("/", auth, async (req, res) => {
           m.path AS href,
           m.parent_id,
           m.is_system_mode,
-          ARRAY_AGG(DISTINCT p.action)
-            FILTER (WHERE p.action IS NOT NULL) AS permissions
+          ARRAY_AGG(DISTINCT p.key)
+            FILTER (WHERE p.key IS NOT NULL) AS permissions
         FROM mdf_role_permissions rp
 
         INNER JOIN mdf_menus m
